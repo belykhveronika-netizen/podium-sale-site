@@ -158,6 +158,25 @@
     return Math.round((1 - l.price / l.oldPrice) * 100);
   }
 
+  // Порядок витрины по умолчанию: сначала одобренная подборка "геройских"
+  // позиций (красивые брендовые модели с хорошей скидкой), затем всё
+  // остальное по убыванию скидки. Фильтры и поиск работают поверх этого списка.
+  const SHOWCASE_PRIORITY = [143, 44, 145, 77, 282, 173, 73, 144, 43, 125, 176, 150, 318, 347, 289, 42];
+
+  function sortShowcase(list) {
+    const rank = {};
+    SHOWCASE_PRIORITY.forEach((id, i) => { rank[id] = i; });
+    return list.slice().sort((a, b) => {
+      const ra = rank[a.id], rb = rank[b.id];
+      if (ra != null || rb != null) {
+        if (ra == null) return 1;
+        if (rb == null) return -1;
+        return ra - rb;
+      }
+      return discountPercent(b) - discountPercent(a);
+    });
+  }
+
   // Количество на складе: null/undefined (старый кэш) считаем как 1 шт.
   function qtyText(l) {
     const q = (l.quantity == null) ? 1 : Number(l.quantity);
@@ -586,7 +605,7 @@
         return l;
       });
       if (!fresh.length) return;
-      lamps = fresh;
+      lamps = sortShowcase(fresh);
       writeCache(fresh);
       render();
     }).catch(err => {
@@ -597,7 +616,7 @@
   const cached = readCache();
   if (cached) {
     // Показываем мгновенно то, что уже есть в браузере
-    lamps = cached.lamps;
+    lamps = sortShowcase(cached.lamps);
     catalogReady = true;
     render();
   } else {
@@ -607,7 +626,7 @@
   fetchLamps()
     .then(rows => {
       const fresh = mapRows(rows);
-      lamps = fresh;
+      lamps = sortShowcase(fresh);
       fetchFailed = false;
       catalogReady = true;
       writeCache(fresh);
