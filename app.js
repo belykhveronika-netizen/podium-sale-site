@@ -183,6 +183,14 @@
     return q > 0 ? `В наличии: ${q} шт.` : 'Нет в наличии';
   }
 
+  // На карточке последний экземпляр подсвечиваем как дефицит — "Осталась 1 шт."
+  function qtyBadge(l) {
+    const q = (l.quantity == null) ? 1 : Number(l.quantity);
+    if (q === 1) return { text: 'Осталась 1 шт.', last: true };
+    if (q > 1) return { text: `В наличии: ${q} шт.`, last: false };
+    return { text: 'Нет в наличии', last: false };
+  }
+
   function phoneHref() {
     return `tel:${MANAGER_PHONE.replace(/[^\d+]/g, '')}`;
   }
@@ -196,6 +204,7 @@
     const img = safeImage ? '' : placeholderSVG;
     const oldPriceHtml = l.oldPrice ? `<span class="lamp-card__old-price">${formatPrice(l.oldPrice)}</span>` : '';
     const discount = discountPercent(l);
+    const qty = qtyBadge(l);
 
     return `
       <div class="lamp-card" data-type="${esc(l.type || 'all')}" data-discount="${discount}" data-index="${index}" tabindex="0" role="button" aria-label="${esc(l.name)}, подробнее">
@@ -211,7 +220,7 @@
             ${oldPriceHtml}
             ${discount > 0 ? `<span class="lamp-card__discount">-${discount}%</span>` : ''}
           </p>
-          <p class="lamp-card__qty">${qtyText(l)}</p>
+          <p class="lamp-card__qty${qty.last ? ' lamp-card__qty--last' : ''}">${qty.text}</p>
           <a class="lamp-card__phone" href="${phoneHref()}" onclick="event.stopPropagation()">${phoneIconSVG}${MANAGER_PHONE}</a>
           <p class="lamp-card__more">Подробнее и характеристики →</p>
         </div>
@@ -646,7 +655,8 @@
 
 (function () {
   // Цели Яндекс.Метрики для рекламы в Директе:
-  // phone_click — клик по любой телефонной ссылке (карточки, модалка, контакты);
+  // phone_click — клик по любой телефонной ссылке (карточки, модалка, контакты, мобильная панель);
+  // route_click — клик по ссылке маршрута в Яндекс.Карты (шапка, контакты, мобильная панель);
   // coop_sent — успешная отправка формы «Сотрудничество» (возврат с ?sent=1).
   function goal(name) {
     if (typeof ym === 'function') ym(113688320, 'reachGoal', name);
@@ -654,6 +664,8 @@
   document.addEventListener('click', function (e) {
     const a = e.target.closest && e.target.closest('a[href^="tel:"]');
     if (a) goal('phone_click');
+    const route = e.target.closest && e.target.closest('a[href*="yandex.ru/maps"]');
+    if (route) goal('route_click');
   });
   if (new URLSearchParams(window.location.search).get('sent') === '1') goal('coop_sent');
 })();
